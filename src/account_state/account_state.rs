@@ -69,12 +69,15 @@ impl AccountState {
         transaction.validate_nonce(self)?;
         self.check_balance(transaction.get_sender(), transaction.get_amount())?;
 
-        if self.get_balance(transaction.get_receiver()).checked_add(transaction.get_amount()).is_none() {
-            return Err("Incorrect balance".to_string())
-        }
+        let sender_updated_balance = self.get_balance(transaction.get_sender()).checked_sub(transaction.get_amount());
+        let receiver_updated_balance = self.get_balance(transaction.get_receiver()).checked_add(transaction.get_amount());
 
-        self.withdraw(transaction.get_sender(), transaction.get_amount())?;
-        self.update_balance(transaction.get_receiver(), transaction.get_amount())?;
+        let sender_updated_balance = sender_updated_balance.ok_or_else(| | "Insufficient balance".to_string())?;
+        let receiver_updated_balance = receiver_updated_balance.ok_or_else(| | "Balance overflow".to_string())?;
+
+
+        self.balance_data.insert(transaction.get_sender().to_string(), sender_updated_balance);
+        self.balance_data.insert(transaction.get_receiver().to_string(), receiver_updated_balance);
         self.update_nonce(transaction.get_sender(), transaction.get_nonce());
         Ok(())
     }

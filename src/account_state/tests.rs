@@ -340,5 +340,28 @@ fn test_balance_overflow() {
 
 #[test]
 fn test_invalid_signature_does_not_change_state() {
-    
+    let (_, mut account_state) = get_adress_and_account_state();
+    let wallet1 = get_wallet();
+    let address1 = wallet1.get_address();
+    let wallet2 = get_wallet();
+    let address2 = wallet2.get_address();
+    let public_key = wallet2.get_public_key_ref();
+
+    account_state.update_balance(&address1, 100);
+
+    let mut transaction = Transaction::new(
+        address1.clone(),
+        address2.clone(),
+        50,
+        "happy birthday".to_string(),
+        0
+    ).unwrap();
+
+    assert!(transaction.sign_transaction(&wallet1).is_ok());
+
+    assert!(account_state.apply_transaction(&transaction, public_key).is_err());
+
+    assert_eq!(account_state.get_balance(&address1), 100);
+    assert_eq!(account_state.get_balance(&address2), 0);
+    assert_eq!(account_state.get_next_nonce(&address1), Ok(0));
 }
