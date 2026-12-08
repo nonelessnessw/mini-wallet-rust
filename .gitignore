@@ -1,3 +1,4 @@
 /target/
 .env
-wallet.txt
+wallet*.txt
+account_state.json

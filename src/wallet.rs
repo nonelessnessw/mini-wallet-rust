@@ -39,15 +39,15 @@ impl Wallet {
         self.address.clone()
     }
 
-    pub fn save_private_key_to_file(&self) -> Result<(), String> {
+    pub fn save_private_key_to_file(&self, path: &str) -> Result<(), String> {
         let private_key = self.get_private_key();
 
-        std::fs::write("wallet.txt", private_key).map_err(|_| "Could not write the file down".to_string())
+        std::fs::write(path, private_key).map_err(|_| "Could not write the file down".to_string())
     }
 
-    fn read_private_key_from_file() -> Result<SecretKey, String> {
+    fn read_private_key_from_file(path: &str) -> Result<SecretKey, String> {
         let private_key = {
-            match std::fs::read_to_string("wallet.txt") {
+            match std::fs::read_to_string(path) {
                 Ok(value) => { value },
                 Err(_) => { return Err("Could not read the file".to_string()) }
             }
@@ -69,8 +69,8 @@ impl Wallet {
         }
     }
 
-    pub fn load_from_file() -> Result<Wallet, String> {
-        let private_key = Self::read_private_key_from_file()?;
+    pub fn load_from_file(path: &str) -> Result<Wallet, String> {
+        let private_key = Self::read_private_key_from_file(path)?;
 
         let public_key = PublicKey::from_secret_key(&private_key);
 
@@ -89,6 +89,19 @@ impl Wallet {
             public_key,
             address
         })
+    }
+
+    pub fn load_or_create(path: &str) -> Wallet {
+        let wallet = match Self::load_from_file(path) {
+            Ok(value) => { value },
+            Err(_) => {
+                let wallet = Wallet::new();
+                wallet.save_private_key_to_file(path);
+                wallet
+            }
+        };
+
+        wallet
     }
 
     pub(crate) fn get_private_key_ref(&self) -> &SecretKey {

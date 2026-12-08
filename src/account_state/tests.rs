@@ -133,6 +133,13 @@ fn test_unsuccessful_withdraw() {
 }
 
 #[test]
+fn test_withdraw_zero() {
+    let (address1, mut account_state) = get_adress_and_account_state();
+
+    assert!(account_state.withdraw(&address1, 0).is_err())
+}
+
+#[test]
 fn test_new_address_nonce() {
     let (address1, account_state) = get_adress_and_account_state();
 
@@ -364,4 +371,108 @@ fn test_invalid_signature_does_not_change_state() {
     assert_eq!(account_state.get_balance(&address1), 100);
     assert_eq!(account_state.get_balance(&address2), 0);
     assert_eq!(account_state.get_next_nonce(&address1), Ok(0));
+}
+
+#[test]
+fn test_account_state_to_json() {
+    let (address1, mut account_state) = get_adress_and_account_state();
+
+    account_state.update_balance(&address1, 100);
+
+    let json = account_state.to_json().unwrap();
+
+    assert!(json.contains(&address1));
+    assert!(json.contains("100"));
+}
+
+#[test]
+fn test_account_state_from_json() {
+    let (address1, mut account_state) = get_adress_and_account_state();
+
+    account_state.update_balance(&address1, 100);
+    account_state.update_nonce(&address1, 5);
+
+    let json = account_state.to_json().unwrap();
+
+    let account_state = AccountState::from_json(&json).unwrap();
+
+    assert_eq!(account_state.get_balance(&address1), 100);
+    assert_eq!(account_state.get_next_nonce(&address1), Ok(6));
+}
+
+#[test]
+fn test_save_and_load() {
+    let (address1, mut account_state) = get_adress_and_account_state();
+
+    account_state.update_balance(&address1, 100);
+    account_state.update_nonce(&address1, 5);
+
+    account_state.save_to_file("test_save_and_load_account_state.json").unwrap();
+
+    let account_state = AccountState::load_from_file("test_save_and_load_account_state.json").unwrap();
+
+    assert_eq!(account_state.get_balance(&address1), 100);
+    assert_eq!(account_state.get_next_nonce(&address1), Ok(6));
+
+    let _ = std::fs::remove_file("test_save_and_load_account_state.json");
+}
+
+#[test]
+fn test_invalid_path() {
+    let account_state = AccountState::load_from_file("invalid_path.json");
+
+    assert!(account_state.is_err())
+}
+
+#[test]
+fn test_invalid_json() {
+    std::fs::write("invalid_account_state.json", "{ invalid json }").unwrap();
+
+    let account_state = AccountState::load_from_file("invalid_account_state.json");
+
+    assert!(account_state.is_err());
+
+    let _ = std::fs::remove_file("invalid_account_state.json");
+}
+
+#[test]
+fn test_load_or_create_from_zero() {
+    let _ = std::fs::remove_file("test_load_or_create_from_zero_account_state.json");
+
+    let account_state = match AccountState::load_or_create("test_load_or_create_from_zero_account_state.json") {
+        Ok(value) => { value },
+        Err(_) => { panic!("Error") }
+    };
+
+    let (address1, _) = get_adress_and_account_state();
+
+    assert_eq!(account_state.get_balance(&address1), 0);
+}
+
+#[test]
+fn test_load_from_existing() {
+    let (address1, mut account_state) = get_adress_and_account_state();
+
+    account_state.update_balance(&address1, 100);
+    account_state.update_nonce(&address1, 5);
+
+    account_state.save_to_file("test_load_from_existing_account_state.json").unwrap();
+
+    let account_state = AccountState::load_or_create("test_load_from_existing_account_state.json").unwrap();
+
+    assert_eq!(account_state.get_balance(&address1), 100);
+    assert_eq!(account_state.get_next_nonce(&address1), Ok(6));
+
+    let _ = std::fs::remove_file("test_load_from_existing_account_state.json");
+}
+
+#[test]
+fn test_invalid_json_load_or_create() {
+    std::fs::write("test_invalid_json_load_or_create_account_state.json", "{ invalid json }").unwrap();
+
+    let account_state = AccountState::load_or_create("test_invalid_json_load_or_create_account_state.json");
+
+    assert!(account_state.is_err());
+
+    let _ = std::fs::remove_file("test_invalid_json_load_or_create_account_state.json");
 }

@@ -6,60 +6,38 @@ mod account_state;
 
 use wallet::Wallet;
 use transaction::Transaction;
+use crate::account_state::AccountState;
 
 fn main () {
-    let new_wallet: Wallet = Wallet::new();
+    let new_wallet1 = Wallet::load_or_create("wallet1.txt");
+    let new_address1 = new_wallet1.get_address();
+    let public_key1 = new_wallet1.get_public_key_ref();
+    let new_wallet2 = Wallet::load_or_create("wallet2.txt");
+    let new_address2 = new_wallet2.get_address();
 
-    let new_wallet_private_key = new_wallet.get_private_key();
-    let new_wallet_public_key = new_wallet.get_public_key();
-    let new_wallet_address = new_wallet.get_address();
+    let mut account_state = AccountState::load_or_create("account_state.json").unwrap();
 
-    match new_wallet.save_private_key_to_file() {
-        Ok(_) => {},
-        Err(error) => {
-            println!("Error: {}", error);
-            return;
-        }
-    };
+    account_state.update_balance(&new_address1, 100).unwrap();
 
-    let wallet_from_file = match Wallet::load_from_file() {
-        Ok(wallet) => { wallet },
-        Err(error) => {
-            println!("Error: {}", error);
-            return;
-        }
-    };
-
-    let wallet_from_file_private_key = wallet_from_file.get_private_key();
-    let wallet_from_file_public_key = wallet_from_file.get_public_key();
-    let wallet_from_file_address = wallet_from_file.get_address();
-
-    // comparison with an error
-    assert_eq!(new_wallet_private_key, wallet_from_file_private_key);
-    assert_eq!(new_wallet_public_key, wallet_from_file_public_key);
-    assert_eq!(new_wallet_address, wallet_from_file_address);
-
-    let mut new_transaction = match Transaction::new(
-        wallet_from_file_address,
-        Wallet::new().get_address(),
-        128,
+    let mut new_transaction = Transaction::new(
+        new_address1.clone(),
+        new_address2.clone(),
+        99,
         "happy birthday".to_string(),
-        123
-    ) {
-        Ok(transaction) => { transaction },
-        Err(error) => {
-            println!("Error: {}", error);
-            return;
-        }
-    };
+        account_state.get_next_nonce(&new_address1).unwrap()
+    ).unwrap();
 
-    match new_transaction.sign_transaction(&wallet_from_file) {
-        Ok(()) => { () },
-        Err(error) => {
-            println!("Error: {}", error);
-            return;
-        }
-    };
+    new_transaction.sign_transaction(&new_wallet1).unwrap();
 
-    println!("{:?}", new_transaction);
+    account_state.apply_transaction(&new_transaction, public_key1).unwrap();
+
+    account_state.save_to_file("account_state.json").unwrap();
+
+    let balance1 = account_state.get_balance(&new_address1);
+    let balance2 = account_state.get_balance(&new_address2);
+
+    println!("1st user's balance: {}", balance1);
+    print!("2nd user's balance: {}", balance2);
+
+    println!("{:?}", account_state)
 }

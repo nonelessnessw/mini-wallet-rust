@@ -1,9 +1,12 @@
 // account_state.rs
 
 use std::collections::HashMap;
+use std::error::Error;
 use secp256k1::PublicKey;
 use crate::transaction::Transaction;
+use serde::{Serialize, Deserialize};
 
+#[derive(Serialize, Deserialize, Debug)]
 pub struct AccountState {
     nonce_data: HashMap<String, u32>,
     balance_data: HashMap<String, u128>
@@ -42,9 +45,14 @@ impl AccountState {
     }
 
     pub fn update_balance(&mut self, address: &str, amount: u128) -> Result<(), String> {
-        let new_amount = self.balance_data.entry(address.to_string()).or_insert(0).checked_add(amount).ok_or_else(|| "Balance overflow".to_string())?;
+        let new_amount = self.balance_data.entry(address.to_string())
+            .or_insert(0)
+            .checked_add(amount)
+            .ok_or_else(|| "Balance overflow".to_string())?;
 
-        self.balance_data.entry(address.to_string()).and_modify(|x| {*x = new_amount}).or_insert(new_amount);
+        self.balance_data.entry(address.to_string())
+            .and_modify(|x| {*x = new_amount})
+            .or_insert(new_amount);
         Ok(())
     }
 
@@ -80,6 +88,38 @@ impl AccountState {
         self.balance_data.insert(transaction.get_receiver().to_string(), receiver_updated_balance);
         self.update_nonce(transaction.get_sender(), transaction.get_nonce());
         Ok(())
+    }
+
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string(self)
+    }
+
+    pub fn from_json(json: &str) -> Result<AccountState, serde_json::Error> {
+        serde_json::from_str(json)
+    }
+
+    pub fn save_to_file(&self, path: &str) -> Result<(), Box<dyn Error>> {
+        let json = self.to_json()?;
+        Ok(std::fs::write(path, json)?)
+    }
+
+    pub fn load_from_file(path: &str) -> Result<Self, Box<dyn Error>> {
+        let json = std::fs::read_to_string(path)?;
+        Ok(Self::from_json(&json)?)
+    }
+
+    pub fn load_or_create(path: &str) -> Result<Self, Box<dyn Error>> {
+        let account_state = match AccountState::load_from_file(path) {
+            Ok(value) => { Ok(value) },
+            Err(error) => {
+                match std::path::Path::new(path).exists() {
+                    true => { Err(error) },
+                    false => { Ok(Self::new()) }
+                }
+            }
+        };
+
+        account_state
     }
 }
 
